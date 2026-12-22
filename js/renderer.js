@@ -61,11 +61,25 @@
     const comp = state.hardware.compute;
     const ab = state.abilities;
 
+    let ptBadgeHtml = '';
+    if (state.proxyTor) {
+      const pt = state.proxyTor;
+      if (pt.torStatus === 'detected') ptBadgeHtml = badge('Tor Exit', 'bad');
+      else if (pt.torStatus === 'likely') ptBadgeHtml = badge('Likely Tor', 'warn');
+      else if (pt.proxyVpnStatus === 'detected') ptBadgeHtml = badge('Proxy / VPN', 'bad');
+      else if (pt.proxyVpnStatus === 'likely' || pt.proxyVpnStatus === 'possible') ptBadgeHtml = badge('Possible Proxy', 'warn');
+      else if (pt.torStatus === 'local_only') ptBadgeHtml = badge('Local-Only', 'neutral');
+      else ptBadgeHtml = badge('Direct / Low Risk', 'ok');
+    } else if (ip.status === 'pending') {
+      ptBadgeHtml = badge('Checking…', 'info');
+    }
+
     el.innerHTML = [
-      '<div class="kpi-card" data-search="public ip address location ' + escapeHtml(ipMain + ' ' + ipSub).toLowerCase() + '">' +
+      '<div class="kpi-card" data-search="public ip address location proxy vpn tor ' + escapeHtml(ipMain + ' ' + ipSub).toLowerCase() + '">' +
         '<div class="kpi-label">Public IP Address</div>' +
         '<div class="kpi-value mono">' + escapeHtml(ipMain) + '</div>' +
         '<div class="kpi-sub">' + escapeHtml(ipSub) + '</div>' +
+        (ptBadgeHtml ? '<div class="kpi-pill-row">' + ptBadgeHtml + '</div>' : '') +
       '</div>',
 
       '<div class="kpi-card" data-search="network connection status ' + escapeHtml(netMain + ' ' + netSub).toLowerCase() + '">' +
@@ -128,7 +142,7 @@
         publicIp.latitude !== null && publicIp.longitude !== null
           ? publicIp.latitude.toFixed(4) + ', ' + publicIp.longitude.toFixed(4)
           : 'N/A';
-      ipCardContent = kvTable([
+      const ipRows = [
         kvRow('Public IP', escapeHtml(publicIp.ip), publicIp.ip),
         kvRow('IP Version', badge(publicIp.type || 'Unknown', 'info'), publicIp.type),
         kvRow('Country', escapeHtml((publicIp.country || 'N/A') + (publicIp.countryCode ? ' (' + publicIp.countryCode + ')' : '')), publicIp.country),
@@ -138,9 +152,87 @@
         kvRow('ASN', escapeHtml(publicIp.asn || 'N/A'), publicIp.asn),
         kvRow('ISP / Organization', escapeHtml(publicIp.isp || publicIp.org || 'N/A'), publicIp.isp || publicIp.org),
         kvRow('IP Timezone', escapeHtml(publicIp.timezone || 'N/A'), publicIp.timezone),
-        kvRow('Lookup Provider', escapeHtml(publicIp.provider + (publicIp.latencyMs !== null ? ' (' + publicIp.latencyMs + ' ms)' : '')), publicIp.provider)
-      ]);
+        kvRow('Primary / Merged Sources', escapeHtml(publicIp.provider + (publicIp.latencyMs !== null ? ' (' + publicIp.latencyMs + ' ms)' : '') + (publicIp.sources && publicIp.sources.length > 1 ? ' + ' + (publicIp.sources.length - 1) + ' more' : '')), publicIp.sources ? publicIp.sources.join(', ') : publicIp.provider)
+      ];
+      if (publicIp.edge) {
+        const edgeSummary = [
+          publicIp.edge.colo ? 'POP ' + publicIp.edge.colo : null,
+          publicIp.edge.http || null,
+          publicIp.edge.tls || null,
+          publicIp.edge.warp ? 'WARP: ' + publicIp.edge.warp : null
+        ].filter(Boolean).join(' · ');
+        ipRows.push(kvRow('Cloudflare Edge', escapeHtml(edgeSummary || 'N/A'), edgeSummary));
+      }
+      ipCardContent = kvTable(ipRows);
     }
+
+    const providers = state.network.providers || [];
+    let providerRowsHtml = '';
+    if (publicIp.status === 'skipped') {
+      providerRowsHtml = '<tr><td colspan="6" class="small-dim">Disabled in Local-Only Mode.</td></tr>';
+    } else if (!providers.length) {
+      providerRowsHtml = '<tr><td colspan="6" class="small-dim">Querying IP intelligence providers…</td></tr>';
+    } else {
+      providerRowsHtml = providers.map((p) => {
+        const ok = p.status === 'ok';
+        const flags = [];
+        if (p.risk) {
+          if (p.risk.isTor === true) flags.push(badge('Tor', 'bad'));
+          if (p.risk.isProxy === true) flags.push(badge('Proxy', 'bad'));
+          if (p.risk.isVpn === true) flags.push(badge('VPN', 'bad'));
+          if (p.risk.isDatacenter === true) flags.push(badge('DC/Host', 'warn'));
+          if (p.risk.isMobile === true) flags.push(badge('Mobile', 'info'));
+          if (!flags.length && (p.risk.isProxy === false || p.risk.isVpn === false || p.risk.isTor === false)) {
+            flags.push(badge('Clean', 'ok'));
+          }
+          if (typeof p.risk.riskScore === 'number') {
+            flags.push(badge('Score ' + p.risk.riskScore, p.risk.riskScore >= 60 ? 'bad' : p.risk.riskScore >= 25 ? 'warn' : 'ok'));
+          }
+        }
+        if (p.edge && p.edge.warp) {
+          const w = String(p.edge.warp).toLowerCase();
+          flags.push(badge('WARP ' + p.edge.warp, w === 'on' || w === 'plus' ? 'warn' : 'neutral'));
+        }
+        if (p.edge && p.edge.colo) {
+          flags.push(badge('POP ' + p.edge.colo, 'neutral'));
+        }
+
+        return (
+          '<tr class="' + (ok ? 'provider-row--ok' : 'provider-row--err') + '" data-search="' + escapeHtml(p.name + ' ' + (p.ip || '') + ' ' + (p.locationLabel || '') + ' ' + (p.isp || '')).toLowerCase() + '">' +
+            '<td><strong>' + escapeHtml(p.name) + '</strong></td>' +
+            '<td class="mono">' + (ok ? escapeHtml(p.ip) + ' <span class="small-dim">' + escapeHtml(p.type || '') + '</span>' : badge(p.error || 'Failed', 'bad')) + '</td>' +
+            '<td>' + escapeHtml(p.locationLabel || (p.countryCode || '—')) + '</td>' +
+            '<td class="small-dim">' + escapeHtml([p.asn, p.isp || p.org].filter(Boolean).join(' ') || '—') + '</td>' +
+            '<td><div class="risk-flags">' + (flags.length ? flags.join('') : '<span class="small-dim">—</span>') + '</div></td>' +
+            '<td class="mono small-dim">' + escapeHtml(p.latencyMs !== null ? p.latencyMs + ' ms' : '—') + '</td>' +
+          '</tr>'
+        );
+      }).join('');
+    }
+
+    const ds = state.network.dualStack;
+    let dualStackHtml = '';
+    if (ds && ds.checked) {
+      const dsRow = (entry) => {
+        if (!entry) return '';
+        return entry.status === 'ok'
+          ? '<div class="mini-status"><span><strong>' + escapeHtml(entry.label) + '</strong></span><span class="mono">' + escapeHtml(entry.ip) + ' <span class="small-dim">(' + entry.latencyMs + ' ms)</span></span></div>'
+          : '<div class="mini-status"><span><strong>' + escapeHtml(entry.label) + '</strong></span>' + badge(entry.error || 'Unavailable', 'neutral') + '</div>';
+      };
+      dualStackHtml = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:10px;margin-top:12px;">' + dsRow(ds.ipv4) + dsRow(ds.ipv6) + '</div>';
+    }
+
+    const providerMatrixCard =
+      '<div class="card">' +
+        '<h3>' +
+          '<span>Multi-Provider IP Comparison Matrix</span>' +
+          '<div class="card-actions">' +
+            '<button id="btn-query-all-ip" type="button" class="btn btn--primary"' + (publicIp.status === 'skipped' ? ' disabled' : '') + '>Query All Providers &amp; Dual-Stack</button>' +
+          '</div>' +
+        '</h3>' +
+        '<div class="table-wrap"><table class="data-table"><thead><tr><th>Provider</th><th>Exit IP</th><th>Location</th><th>ASN / ISP</th><th>Flags / Edge</th><th>Latency</th></tr></thead><tbody>' + providerRowsHtml + '</tbody></table></div>' +
+        dualStackHtml +
+      '</div>';
 
     const contextCard = kvTable([
       kvRow('Online State', boolBadge(context.online, 'Online', 'Offline'), String(context.online)),
@@ -199,8 +291,90 @@
         '<div class="card"><h3>Public IP, Geo &amp; ASN</h3>' + ipCardContent + '</div>' +
         '<div class="card"><h3>Network Information API</h3>' + netInfoCard + '</div>' +
       '</div>' +
+      providerMatrixCard +
       '<div class="card"><h3>Origin &amp; Connection Context</h3>' + contextCard + '</div>' +
       '<div class="card"><h3>Navigation Timing Waterfall</h3>' + waterfallHtml + '</div>';
+  }
+
+  function renderProxyTor(state) {
+    const el = document.getElementById('section-proxy-tor-body');
+    if (!el) return;
+
+    const pt = state.proxyTor;
+    if (!pt) {
+      el.innerHTML = '<div class="card"><div class="muted-note">Running proxy, VPN, and Tor exit-node checks…</div></div>';
+      return;
+    }
+
+    const torMeta = {
+      detected: { cls: 'bad', text: 'Tor Detected', sub: 'Matched exit node list or provider Tor flag' },
+      likely: { cls: 'warn', text: 'Likely Tor Browser', sub: 'Multiple client-side RFP traits observed' },
+      not_detected: { cls: 'ok', text: 'Not Detected', sub: pt.torFeed && pt.torFeed.status === 'ok' ? 'Checked ' + pt.torFeed.listSize + ' live exit nodes' : 'No Tor indicator triggered' },
+      local_only: { cls: 'neutral', text: 'Skipped', sub: 'Local-Only Mode enabled' }
+    }[pt.torStatus] || { cls: 'neutral', text: 'Unknown', sub: '' };
+
+    const proxyMeta = {
+      detected: { cls: 'bad', text: 'Proxy / VPN Detected', sub: 'Flagged by provider risk API or WARP' },
+      likely: { cls: 'warn', text: 'Likely Proxy / VPN', sub: 'Split exit IP or WebRTC mismatch detected' },
+      possible: { cls: 'warn', text: 'Possible Proxy / VPN', sub: 'Datacenter ASN or timezone offset mismatch' },
+      not_detected: { cls: 'ok', text: 'Not Detected', sub: 'No proxy or VPN signals triggered' },
+      local_only: { cls: 'neutral', text: 'Skipped', sub: 'Local-Only Mode enabled' }
+    }[pt.proxyVpnStatus] || { cls: 'neutral', text: 'Unknown', sub: '' };
+
+    const dcMeta = {
+      yes: { cls: 'warn', text: 'Hosting / Datacenter', sub: 'Cloud, VPS, or VPN-associated ASN' },
+      no: { cls: 'ok', text: 'Residential / ISP', sub: 'No datacenter indicator matched' },
+      unknown: { cls: 'neutral', text: 'Unknown', sub: 'No ASN data available' }
+    }[pt.datacenterStatus] || { cls: 'neutral', text: 'Unknown', sub: '' };
+
+    const riskCls = pt.riskScore >= 60 ? 'bad' : pt.riskScore >= 25 ? 'warn' : 'ok';
+
+    const verdictsHtml =
+      '<div class="verdict-grid">' +
+        '<div class="verdict-card verdict-card--' + torMeta.cls + '" data-search="tor usage verdict ' + escapeHtml(torMeta.text).toLowerCase() + '">' +
+          '<div class="verdict-title">Tor Usage</div>' +
+          '<div class="verdict-value">' + escapeHtml(torMeta.text) + '</div>' +
+          '<div class="verdict-sub">' + escapeHtml(torMeta.sub) + '</div>' +
+        '</div>' +
+        '<div class="verdict-card verdict-card--' + proxyMeta.cls + '" data-search="proxy vpn usage verdict ' + escapeHtml(proxyMeta.text).toLowerCase() + '">' +
+          '<div class="verdict-title">Proxy / VPN Usage</div>' +
+          '<div class="verdict-value">' + escapeHtml(proxyMeta.text) + '</div>' +
+          '<div class="verdict-sub">' + escapeHtml(proxyMeta.sub) + '</div>' +
+        '</div>' +
+        '<div class="verdict-card verdict-card--' + dcMeta.cls + '" data-search="datacenter hosting asn ' + escapeHtml(dcMeta.text).toLowerCase() + '">' +
+          '<div class="verdict-title">Network Classification</div>' +
+          '<div class="verdict-value">' + escapeHtml(dcMeta.text) + '</div>' +
+          '<div class="verdict-sub">' + escapeHtml(dcMeta.sub) + '</div>' +
+        '</div>' +
+        '<div class="verdict-card verdict-card--' + riskCls + '" data-search="risk score consistency ' + pt.riskScore + ' ' + escapeHtml(pt.riskLevel).toLowerCase() + '">' +
+          '<div class="verdict-title">Composite Risk Score</div>' +
+          '<div class="verdict-value mono">' + pt.riskScore + ' / 100 · ' + escapeHtml(pt.riskLevel) + '</div>' +
+          '<div class="verdict-sub">' + (pt.warpStatus === 'active' ? 'Cloudflare WARP active' : 'Aggregated from ' + pt.checks.length + ' signals') + '</div>' +
+        '</div>' +
+      '</div>';
+
+    const statusToVariant = { alert: 'bad', warn: 'warn', ok: 'ok', info: 'info', unavailable: 'neutral' };
+    const rowsHtml = pt.checks.map((c) => (
+      '<tr data-search="' + escapeHtml(c.name + ' ' + c.category + ' ' + c.badgeText + ' ' + c.detail).toLowerCase() + '">' +
+        '<td><strong>' + escapeHtml(c.name) + '</strong></td>' +
+        '<td>' + badge(c.badgeText, statusToVariant[c.status] || 'neutral') + '</td>' +
+        '<td><span class="small-dim">' + escapeHtml(c.category) + '</span></td>' +
+        '<td class="wrap-anywhere">' + escapeHtml(c.detail) + '</td>' +
+      '</tr>'
+    )).join('');
+
+    el.innerHTML =
+      verdictsHtml +
+      '<div class="card">' +
+        '<h3>' +
+          '<span>Detection Signals Breakdown</span>' +
+          '<div class="card-actions">' +
+            '<button id="btn-proxy-webrtc" type="button" class="btn btn--primary">Run WebRTC Leak Cross-Check</button>' +
+            '<button id="btn-rerun-proxy-tor" type="button" class="btn"' + (state.ui.localOnly ? ' disabled' : '') + '>Re-run Checks</button>' +
+          '</div>' +
+        '</h3>' +
+        '<div class="table-wrap"><table class="data-table"><thead><tr><th>Check</th><th>Result</th><th>Category</th><th>Evidence / Details</th></tr></thead><tbody>' + rowsHtml + '</tbody></table></div>' +
+      '</div>';
   }
 
   function renderBrowser(state) {
@@ -638,6 +812,7 @@
       generatedAt: new Date().toISOString(),
       localOnlyMode: state.ui.localOnly,
       network: state.network,
+      proxyTor: state.proxyTor,
       browser: state.browser,
       hardware: state.hardware,
       media: state.media,
@@ -672,6 +847,21 @@
     lines.push('- **Secure Context:** ' + state.network.context.isSecureContext);
     lines.push('- **Origin:** ' + state.network.context.origin);
     lines.push('- **Effective Connection:** ' + state.network.connection.effectiveType);
+    if (state.network.providers && state.network.providers.length) {
+      lines.push('');
+      lines.push('## IP Providers');
+      for (const p of state.network.providers) {
+        lines.push('- **' + p.name + ':** ' + (p.status === 'ok' ? p.ip + (p.locationLabel ? ' (' + p.locationLabel + ')' : '') + ' — ' + p.latencyMs + ' ms' : 'Error (' + (p.error || 'failed') + ')'));
+      }
+    }
+    if (state.proxyTor) {
+      lines.push('');
+      lines.push('## Proxy & Tor Detection');
+      lines.push('- **Tor Status:** ' + state.proxyTor.torStatus);
+      lines.push('- **Proxy / VPN Status:** ' + state.proxyTor.proxyVpnStatus);
+      lines.push('- **Datacenter ASN:** ' + state.proxyTor.datacenterStatus);
+      lines.push('- **Risk Score:** ' + state.proxyTor.riskScore + '/100 (' + state.proxyTor.riskLevel + ')');
+    }
     lines.push('');
     lines.push('## Browser & Locale');
     lines.push('- **Browser:** ' + state.browser.parsed.browserLabel + ' (' + state.browser.parsed.engine + ')');
@@ -750,6 +940,7 @@
   function renderAll(state) {
     renderOverview(state);
     renderNetwork(state);
+    renderProxyTor(state);
     renderBrowser(state);
     renderLocale(state);
     renderHardware(state);
@@ -766,6 +957,7 @@
     renderAll,
     renderOverview,
     renderNetwork,
+    renderProxyTor,
     renderBrowser,
     renderLocale,
     renderHardware,

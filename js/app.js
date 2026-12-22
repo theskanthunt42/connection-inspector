@@ -12,6 +12,8 @@
 
   const state = {
     network: null,
+    proxyTor: null,
+    webrtcCandidates: null,
     browser: null,
     hardware: null,
     media: null,
@@ -77,6 +79,7 @@
 
     // Phase 1: fast synchronous render
     state.network = C.collectNetworkSync();
+    state.proxyTor = null;
     state.browser = C.collectBrowserSync();
     state.hardware = C.collectHardwareSync();
     state.abilities = C.collectAbilities();
@@ -93,7 +96,7 @@
     }
 
     // Phase 2: async collectors in parallel, updating each section as it lands
-    const netPromise = C.collectNetwork({ localOnly: state.ui.localOnly }).then((net) => {
+    const netPromise = C.collectNetwork({ localOnly: state.ui.localOnly }).then(async (net) => {
       if (currentRun !== runId) return;
       state.network = net;
       R.renderOverview(state);
@@ -101,14 +104,32 @@
       R.renderRawJson(state);
       if (state.ui.searchQuery) R.applySearchFilter(state.ui.searchQuery);
       const ipStatus = net.publicIp.status;
+      const okCount = (net.providers || []).filter((p) => p.status === 'ok').length;
       logEvent(
         'NETWORK',
         ipStatus === 'ok'
-          ? 'Public IP resolved via ' + net.publicIp.provider + ' (' + net.publicIp.latencyMs + ' ms)'
+          ? 'Public IP resolved across ' + okCount + '/' + (net.providers || []).length + ' provider(s) (primary: ' + net.publicIp.provider + ')'
           : ipStatus === 'skipped'
           ? 'Public IP lookup skipped (Local-Only Mode)'
           : 'Public IP lookup unavailable (offline or blocked)',
         ipStatus === 'ok' ? 'ok' : ipStatus === 'skipped' ? 'neutral' : 'warn'
+      );
+
+      // Run Proxy / VPN / Tor detection right after IP lookup lands
+      const pt = await C.collectProxyAndTor(state.network, state.browser, state.hardware, {
+        localOnly: state.ui.localOnly,
+        webrtcCandidates: state.webrtcCandidates
+      });
+      if (currentRun !== runId) return;
+      state.proxyTor = pt;
+      R.renderOverview(state);
+      R.renderProxyTor(state);
+      R.renderRawJson(state);
+      if (state.ui.searchQuery) R.applySearchFilter(state.ui.searchQuery);
+      logEvent(
+        'PROXY/TOR',
+        'Risk score ' + pt.riskScore + '/100 (' + pt.riskLevel + ') · Tor: ' + pt.torStatus + ' · Proxy/VPN: ' + pt.proxyVpnStatus,
+        pt.torStatus === 'detected' || pt.proxyVpnStatus === 'detected' ? 'warn' : 'ok'
       );
     });
 
@@ -284,6 +305,17 @@
           R.renderMedia(state);
           R.renderRawJson(state);
         }
+        if (btnId === 'probe-webrtc' && res.candidates) {
+          state.webrtcCandidates = res.candidates;
+          const pt = await C.collectProxyAndTor(state.network, state.browser, state.hardware, {
+            localOnly: state.ui.localOnly,
+            webrtcCandidates: state.webrtcCandidates
+          });
+          state.proxyTor = pt;
+          R.renderOverview(state);
+          R.renderProxyTor(state);
+          R.renderRawJson(state);
+        }
         if (btnId === 'probe-wakelock') {
           btn.textContent = P.isWakeLockActive() ? 'Release Wake Lock' : 'Acquire Wake Lock';
         }
@@ -405,6 +437,78 @@
         state.ui.abilitiesCategory = catBtn.getAttribute('data-ability-cat');
         R.renderAbilities(state);
         if (state.ui.searchQuery) R.applySearchFilter(state.ui.searchQuery);
+        return;
+      }
+
+      const queryAllBtn = e.target.closest('#btn-query-all-ip');
+      if (queryAllBtn && !state.ui.localOnly) {
+        queryAllBtn.disabled = true;
+        queryAllBtn.textContent = 'Querying…';
+        logEvent('NETWORK', 'Querying extended IP providers & dual-stack IPv4/IPv6', 'info');
+        try {
+          const [extResults, dsResults] = await Promise.all([
+            state.network.extendedQueried ? Promise.resolve([]) : C.collectExtendedIpProviders(),
+            C.collectDualStack()
+          ]);
+          const mergedProviders = (state.network.providers || []).slice();
+          extResults.forEach((er) => {
+            if (!mergedProviders.some((mp) => mp.name === er.name)) mergedProviders.push(er);
+          });
+          state.network.providers = mergedProviders;
+          state.network.extendedQueried = true;
+          state.network.dualStack = dsResults;
+          state.network.publicIp = C.mergeProviderResults(mergedProviders);
+          state.proxyTor = await C.collectProxyAndTor(state.network, state.browser, state.hardware, {
+            localOnly: state.ui.localOnly,
+            webrtcCandidates: state.webrtcCandidates
+          });
+          R.renderOverview(state);
+          R.renderNetwork(state);
+          R.renderProxyTor(state);
+          R.renderRawJson(state);
+          if (state.ui.searchQuery) R.applySearchFilter(state.ui.searchQuery);
+          logEvent('NETWORK', 'Extended providers & dual-stack check complete', 'ok');
+          showToast('All IP providers & dual-stack queried', 'ok');
+        } catch (_err) {
+          showToast('Extended provider check failed', 'bad');
+        }
+        return;
+      }
+
+      const webrtcProxyBtn = e.target.closest('#btn-proxy-webrtc');
+      if (webrtcProxyBtn) {
+        webrtcProxyBtn.disabled = true;
+        webrtcProxyBtn.textContent = 'Checking WebRTC…';
+        logEvent('PROBE', 'Running WebRTC leak cross-check', 'info');
+        const res = await P.runWebRtcProbe();
+        state.webrtcCandidates = res.candidates || [];
+        setProbeOutput('probe-webrtc-out', res.summary || 'Done.', Boolean(res.ok));
+        state.proxyTor = await C.collectProxyAndTor(state.network, state.browser, state.hardware, {
+          localOnly: state.ui.localOnly,
+          webrtcCandidates: state.webrtcCandidates
+        });
+        R.renderOverview(state);
+        R.renderProxyTor(state);
+        R.renderRawJson(state);
+        if (state.ui.searchQuery) R.applySearchFilter(state.ui.searchQuery);
+        logEvent('PROBE', 'WebRTC leak cross-check complete', 'ok');
+        showToast('WebRTC cross-check updated', 'ok');
+        return;
+      }
+
+      const rerunPtBtn = e.target.closest('#btn-rerun-proxy-tor');
+      if (rerunPtBtn && !state.ui.localOnly) {
+        rerunPtBtn.disabled = true;
+        rerunPtBtn.textContent = 'Re-running…';
+        state.proxyTor = await C.collectProxyAndTor(state.network, state.browser, state.hardware, {
+          localOnly: state.ui.localOnly,
+          webrtcCandidates: state.webrtcCandidates
+        });
+        R.renderOverview(state);
+        R.renderProxyTor(state);
+        R.renderRawJson(state);
+        if (state.ui.searchQuery) R.applySearchFilter(state.ui.searchQuery);
+        showToast('Proxy & Tor checks refreshed', 'ok');
       }
     });
 

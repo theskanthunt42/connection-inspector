@@ -49,6 +49,7 @@
       <div class="nav-group-label">Telemetry</div>
       <a class="nav-link nav-link--active" href="#overview">Overview</a>
       <a class="nav-link" href="#network">Network &amp; Timing</a>
+      <a class="nav-link" href="#proxy-tor">Proxy &amp; Tor Detection</a>
       <a class="nav-link" href="#browser">Browser &amp; Identity</a>
       <a class="nav-link" href="#locale">Locale &amp; Time</a>
       <a class="nav-link" href="#hardware">Hardware &amp; GPU</a>
@@ -76,9 +77,17 @@
       <section id="network" class="section">
         <div class="section-header">
           <h2>Network &amp; Timing</h2>
-          <p>Public IP/ASN lookup, origin security context, and navigation timing waterfall</p>
+          <p>Multi-provider IP/Geo/ASN lookup (ip.sb, ipquery.io, freeipapi.com, geojs.io, Cloudflare), origin context, and timing waterfall</p>
         </div>
         <div id="section-network-body"></div>
+      </section>
+
+      <section id="proxy-tor" class="section">
+        <div class="section-header">
+          <h2>Proxy &amp; Tor Detection</h2>
+          <p>Live Tor exit-node check, provider proxy/VPN flags, Cloudflare WARP, ASN heuristics, and leak consistency</p>
+        </div>
+        <div id="section-proxy-tor-body"></div>
       </section>
 
       <section id="browser" class="section">
@@ -240,6 +249,7 @@
 
   <script defer src="js/utils.js"></script>
   <script defer src="js/collectors/network.js"></script>
+  <script defer src="js/collectors/proxyTor.js"></script>
   <script defer src="js/collectors/browser.js"></script>
   <script defer src="js/collectors/hardware.js"></script>
   <script defer src="js/collectors/media.js"></script>

@@ -4,8 +4,9 @@ A zero-dependency static website that inspects and displays detailed telemetry, 
 
 ## Features
 
-- **Overview KPIs**: Public IP, connection status, browser/OS, device/viewport, CPU/RAM, and a circular Web API Capability Score gauge.
-- **Network & Timing**: Public IP/Geo/ASN lookup (with timeout-protected fallback providers and Local-Only Mode), origin security context, Network Information API, and a visual Navigation Timing waterfall.
+- **Overview KPIs**: Public IP (with live Proxy/VPN/Tor badge), connection status, browser/OS, device/viewport, CPU/RAM, and a circular Web API Capability Score gauge.
+- **Network & Timing**: Parallel multi-provider IP/Geo/ASN lookup (`ip.sb`, `ipquery.io`, `freeipapi.com`, `geojs.io`, `cloudflare`, plus fallback/extended `ipapi.co`, `ipwho.is`, `ipify` and on-demand dual-stack `api-ipv4.ip.sb` / `api-ipv6.ip.sb`), origin security context, Network Information API, and a visual Navigation Timing waterfall.
+- **Proxy & Tor Detection**: Live hourly Tor exit node list check, provider Tor/proxy/VPN/datacenter risk flags (`ipquery.io`, `freeipapi.com`), Cloudflare WARP detection, hosting/VPN ASN keyword heuristics, multi-provider exit IP consistency check, timezone UTC-offset comparison, Tor Browser / RFP client heuristics, and opt-in WebRTC leak cross-check.
 - **Browser & Identity**: Parsed User-Agent, User-Agent Client Hints (including high-entropy values), privacy signals (`DNT`, `GPC`), automation detection, and language metadata.
 - **Locale & Time**: Live local clock, IANA timezone, UTC offset, DST status, and `Intl` defaults.
 - **Hardware & GPU**: Logical cores, device memory, screen/viewport metrics, CSS media preferences, WebGL/WebGL2 GPU & extension inspector, WebGPU adapter details, and Battery status.
