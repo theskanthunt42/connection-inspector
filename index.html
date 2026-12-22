@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Connection Inspector — Client Telemetry &amp; Abilities</title>
+  <meta name="description" content="Zero-dependency static diagnostic dashboard showing detailed information, telemetry, and browser/device abilities for incoming connections." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b0f17'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='monospace' font-weight='700' font-size='14' fill='%2338bdf8'%3ECI%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">CI</div>
+      <div>
+        <h1 class="brand-title">Connection Inspector</h1>
+        <div class="brand-sub">
+          <span id="live-status-dot" class="pulse-dot"></span>
+          <span id="live-status-text">Initializing telemetry…</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="search-box">
+      <input
+        id="global-search"
+        type="search"
+        placeholder="Search properties, codecs, APIs, extensions…"
+        aria-label="Search connection telemetry"
+      />
+      <span id="search-count" class="search-count" aria-live="polite"></span>
+    </div>
+
+    <div class="topbar-actions">
+      <label class="toggle-label" title="Disable external IP lookup and public ping targets">
+        <input id="toggle-local-only" type="checkbox" />
+        <span>Local-Only</span>
+      </label>
+      <button id="btn-refresh" type="button" class="btn">Refresh</button>
+      <button id="btn-theme" type="button" class="btn" title="Switch dark/light theme">Light</button>
+      <button id="btn-copy-json" type="button" class="btn">Copy JSON</button>
+      <button id="btn-export-json" type="button" class="btn btn--primary">Export JSON</button>
+      <button id="btn-export-md" type="button" class="btn">Export MD</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <nav class="sidebar" aria-label="Telemetry sections">
+      <div class="nav-group-label">Telemetry</div>
+      <a class="nav-link nav-link--active" href="#overview">Overview</a>
+      <a class="nav-link" href="#network">Network &amp; Timing</a>
+      <a class="nav-link" href="#browser">Browser &amp; Identity</a>
+      <a class="nav-link" href="#locale">Locale &amp; Time</a>
+      <a class="nav-link" href="#hardware">Hardware &amp; GPU</a>
+      <a class="nav-link" href="#media">Media &amp; Codecs</a>
+      <a class="nav-link" href="#storage">Storage &amp; Context</a>
+      <a class="nav-link" href="#permissions">Permissions</a>
+      <div class="nav-group-label">Capabilities</div>
+      <a class="nav-link" href="#abilities">Web API Abilities</a>
+      <a class="nav-link" href="#fingerprint">Fingerprint Preview</a>
+      <div class="nav-group-label">Diagnostics</div>
+      <a class="nav-link" href="#probes">Interactive Probes</a>
+      <a class="nav-link" href="#events">Live Event Monitor</a>
+      <a class="nav-link" href="#raw">Raw JSON Snapshot</a>
+    </nav>
+
+    <main class="main">
+      <section id="overview" class="section">
+        <div class="section-header">
+          <h2>Overview</h2>
+          <p>Live client-side snapshot of your incoming connection</p>
+        </div>
+        <div id="overview-grid" class="kpi-grid"></div>
+      </section>
+
+      <section id="network" class="section">
+        <div class="section-header">
+          <h2>Network &amp; Timing</h2>
+          <p>Public IP/ASN lookup, origin security context, and navigation timing waterfall</p>
+        </div>
+        <div id="section-network-body"></div>
+      </section>
+
+      <section id="browser" class="section">
+        <div class="section-header">
+          <h2>Browser &amp; Identity</h2>
+          <p>Parsed User-Agent, Client Hints, navigator metadata, and privacy signals</p>
+        </div>
+        <div id="section-browser-body"></div>
+      </section>
+
+      <section id="locale" class="section">
+        <div class="section-header">
+          <h2>Locale &amp; Time</h2>
+          <p>System timezone, UTC offset, DST status, and Intl formatting defaults</p>
+        </div>
+        <div id="section-locale-body"></div>
+      </section>
+
+      <section id="hardware" class="section">
+        <div class="section-header">
+          <h2>Hardware &amp; GPU</h2>
+          <p>CPU, memory, display, CSS media queries, WebGL, WebGPU, and battery</p>
+        </div>
+        <div id="section-hardware-body"></div>
+      </section>
+
+      <section id="media" class="section">
+        <div class="section-header">
+          <h2>Media &amp; Codecs</h2>
+          <p>Video/audio decoding support, image formats, devices, Web Audio, and Speech</p>
+        </div>
+        <div id="section-media-body"></div>
+      </section>
+
+      <section id="storage" class="section">
+        <div class="section-header">
+          <h2>Storage &amp; Context</h2>
+          <p>Origin quota estimate and persistence/worker API availability</p>
+        </div>
+        <div id="section-storage-body"></div>
+      </section>
+
+      <section id="permissions" class="section">
+        <div class="section-header">
+          <h2>Permissions Matrix</h2>
+          <p>Non-intrusive status checks via the Permissions API (never prompts on load)</p>
+        </div>
+        <div id="section-permissions-body"></div>
+      </section>
+
+      <section id="abilities" class="section">
+        <div class="section-header">
+          <h2>Web API Abilities</h2>
+          <p>60+ browser capability checks across connectivity, compute, hardware, UI, security, and layout</p>
+        </div>
+        <div id="section-abilities-body"></div>
+      </section>
+
+      <section id="fingerprint" class="section">
+        <div class="section-header">
+          <h2>Fingerprint Preview</h2>
+          <p>Client-side Canvas, WebGL, Audio, and Font hashes (never leaves your browser)</p>
+        </div>
+        <div id="section-fingerprint-body"></div>
+      </section>
+
+      <section id="probes" class="section">
+        <div class="section-header">
+          <h2>Interactive Probes</h2>
+          <p>Opt-in tests — nothing below runs until you click a button</p>
+        </div>
+        <div class="probe-grid">
+          <div class="probe-card" data-search="latency rtt ping probe">
+            <h4>Latency / RTT Probe</h4>
+            <p>Runs 3 sequential fetch pings to current origin (and public endpoints unless Local-Only is enabled).</p>
+            <button id="probe-latency" type="button" class="btn btn--primary">Run Latency Test</button>
+            <pre id="probe-latency-out" class="probe-result">Idle</pre>
+          </div>
+
+          <div class="probe-card" data-search="webrtc ice stun candidate leak probe">
+            <h4>WebRTC ICE Discovery</h4>
+            <p>Checks which host, mDNS, or STUN-reflexive candidates WebRTC exposes (closes connection immediately).</p>
+            <button id="probe-webrtc" type="button" class="btn btn--primary">Discover ICE Candidates</button>
+            <pre id="probe-webrtc-out" class="probe-result">Idle</pre>
+          </div>
+
+          <div class="probe-card" data-search="geolocation gps coordinates probe">
+            <h4>Geolocation Test</h4>
+            <p>Requests device coordinates via browser prompt to inspect latitude, longitude, and accuracy.</p>
+            <button id="probe-geo" type="button" class="btn">Request Location</button>
+            <pre id="probe-geo-out" class="probe-result">Idle</pre>
+          </div>
+
+          <div class="probe-card" data-search="clipboard read write probe">
+            <h4>Clipboard Round-Trip</h4>
+            <p>Writes a timestamped diagnostic marker and tests reading from the async Clipboard API.</p>
+            <button id="probe-clipboard" type="button" class="btn">Test Clipboard</button>
+            <pre id="probe-clipboard-out" class="probe-result">Idle</pre>
+          </div>
+
+          <div class="probe-card" data-search="notification desktop push alert probe">
+            <h4>Notification Test</h4>
+            <p>Requests Notification permission (if needed) and fires a single test notification.</p>
+            <button id="probe-notify" type="button" class="btn">Send Test Notification</button>
+            <pre id="probe-notify-out" class="probe-result">Idle</pre>
+          </div>
+
+          <div class="probe-card" data-search="vibration haptic feedback probe">
+            <h4>Vibration Test</h4>
+            <p>Triggers a short [80, 40, 80] ms tactile pattern on devices supporting navigator.vibrate.</p>
+            <button id="probe-vibrate" type="button" class="btn">Trigger Vibration</button>
+            <pre id="probe-vibrate-out" class="probe-result">Idle</pre>
+          </div>
+
+          <div class="probe-card" data-search="wake lock screen sleep probe">
+            <h4>Screen Wake Lock</h4>
+            <p>Acquires or releases a screen wake lock to test preventing display sleep.</p>
+            <button id="probe-wakelock" type="button" class="btn">Acquire Wake Lock</button>
+            <pre id="probe-wakelock-out" class="probe-result">Idle</pre>
+          </div>
+
+          <div class="probe-card" data-search="media devices camera microphone labels unlock probe">
+            <h4>Unlock Media Labels</h4>
+            <p>Briefly opens a stream to unlock hardware labels, stops tracks immediately, and refreshes Media.</p>
+            <button id="probe-media-labels" type="button" class="btn">Unlock Labels</button>
+            <pre id="probe-media-labels-out" class="probe-result">Idle</pre>
+          </div>
+        </div>
+      </section>
+
+      <section id="events" class="section">
+        <div class="section-header">
+          <h2>Live Event Monitor</h2>
+          <p>Real-time log of connection, viewport, visibility, theme, and device changes</p>
+        </div>
+        <div class="card">
+          <h3>
+            <span>Recent Events (latest 100)</span>
+            <button id="btn-clear-events" type="button" class="btn">Clear Log</button>
+          </h3>
+          <div id="event-log-list" class="event-log"></div>
+        </div>
+      </section>
+
+      <section id="raw" class="section">
+        <div class="section-header">
+          <h2>Raw JSON Snapshot</h2>
+          <p>Complete structured telemetry export for copying or downloading</p>
+        </div>
+        <div class="card">
+          <details open>
+            <summary class="mono" style="cursor:pointer;color:var(--accent);font-weight:600;">Toggle JSON Payload</summary>
+            <pre id="raw-json-pre" class="raw-json">{}</pre>
+          </details>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script defer src="js/utils.js"></script>
+  <script defer src="js/collectors/network.js"></script>
+  <script defer src="js/collectors/browser.js"></script>
+  <script defer src="js/collectors/hardware.js"></script>
+  <script defer src="js/collectors/media.js"></script>
+  <script defer src="js/collectors/storage.js"></script>
+  <script defer src="js/collectors/abilities.js"></script>
+  <script defer src="js/collectors/fingerprint.js"></script>
+  <script defer src="js/probes.js"></script>
+  <script defer src="js/renderer.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>
