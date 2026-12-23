@@ -63,9 +63,23 @@
       <a class="nav-link" href="#probes">Interactive Probes</a>
       <a class="nav-link" href="#events">Live Event Monitor</a>
       <a class="nav-link" href="#raw">Raw JSON Snapshot</a>
+      <div class="nav-group-label">Editions</div>
+      <a class="nav-link" href="#editions">Sibling Editions</a>
+      <a class="nav-link nav-link--ext" href="https://theskanthunt42.github.io/connection-inspector-lite/" title="Ultra-lightweight ES3 / CSS 2.1 edition for legacy handsets and embedded browsers">Lite Edition &#8599;</a>
+      <a class="nav-link nav-link--ext" href="https://theskanthunt42.github.io/connection-inspector-txt/" title="Pure-HTML zero-JS edition for text-based browsers (links, links2, lynx, w3m, elinks)">TXT Edition &#8599;</a>
     </nav>
 
     <main class="main">
+      <noscript>
+        <div class="noscript-banner">
+          <strong>JavaScript is disabled or unsupported.</strong>
+          For text-based browsers (<code>links</code>, <code>links2</code>, <code>lynx</code>, <code>w3m</code>, <code>elinks</code>) or no-JS mode, use
+          <a href="https://theskanthunt42.github.io/connection-inspector-txt/">Connection Inspector TXT</a> (pure-HTML, zero-JS edition).
+          For legacy handsets and older browsers, try
+          <a href="https://theskanthunt42.github.io/connection-inspector-lite/">Connection Inspector Lite</a> (ES3 / CSS 2.1).
+        </div>
+      </noscript>
+
       <section id="overview" class="section">
         <div class="section-header">
           <h2>Overview</h2>
@@ -242,6 +256,52 @@
             <summary class="mono" style="cursor:pointer;color:var(--accent);font-weight:600;">Toggle JSON Payload</summary>
             <pre id="raw-json-pre" class="raw-json">{}</pre>
           </details>
+        </div>
+      </section>
+
+      <section id="editions" class="section">
+        <div class="section-header">
+          <h2>Sibling Editions</h2>
+          <p>Choose the right Connection Inspector edition for any device or browser era</p>
+        </div>
+        <div class="editions-grid">
+          <div class="edition-card edition-card--current" data-search="connection inspector full modern edition current">
+            <div class="edition-head">
+              <h3>Connection Inspector (Full)</h3>
+              <span class="badge badge--info">Current</span>
+            </div>
+            <p>Full diagnostic dashboard for modern desktop and mobile browsers featuring multi-provider IP intelligence, live Tor/proxy detection, WebGPU, codec MediaCapabilities, Canvas/WebGL/Audio fingerprinting, and 65+ Web API checks.</p>
+            <div class="edition-meta mono">Modern ES6+ &middot; CSS Grid/Vars</div>
+            <div class="edition-links">
+              <a class="btn" href="https://github.com/theskanthunt42/connection-inspector">GitHub Repo</a>
+            </div>
+          </div>
+
+          <div class="edition-card" data-search="connection inspector lite es3 legacy n900 symbian ios android ie6 kaios">
+            <div class="edition-head">
+              <h3>Connection Inspector Lite</h3>
+              <span class="badge badge--ok">Legacy</span>
+            </div>
+            <p>Ultra-lightweight ES3 / CSS 2.1 edition for legacy handsets (N900, iOS 4+, Android 2.3+, Symbian, KaiOS), retro PCs (IE 6&ndash;11), and embedded browsers with JSONP fallback, key/touch testing, and a CPU mini-benchmark.</p>
+            <div class="edition-meta mono">Strict ES3 &middot; CSS 2.1</div>
+            <div class="edition-links">
+              <a class="btn btn--primary" href="https://theskanthunt42.github.io/connection-inspector-lite/">Open Live &#8599;</a>
+              <a class="btn" href="https://github.com/theskanthunt42/connection-inspector-lite">GitHub Repo</a>
+            </div>
+          </div>
+
+          <div class="edition-card" data-search="connection inspector txt text browser links links2 lynx w3m elinks zero js html">
+            <div class="edition-head">
+              <h3>Connection Inspector TXT</h3>
+              <span class="badge badge--neutral">Text / No-JS</span>
+            </div>
+            <p>Ultra-compact pure-HTML, zero-JS edition for text-based browsers (<code>links</code>, <code>links2</code>, <code>lynx</code>, <code>w3m</code>, <code>elinks</code>), retro browsers, and terminal diagnostics with split frames, network forms, and offline acid tests.</p>
+            <div class="edition-meta mono">Zero-JS HTML &middot; Optional ES3</div>
+            <div class="edition-links">
+              <a class="btn btn--primary" href="https://theskanthunt42.github.io/connection-inspector-txt/">Open Live &#8599;</a>
+              <a class="btn" href="https://github.com/theskanthunt42/connection-inspector-txt">GitHub Repo</a>
+            </div>
+          </div>
         </div>
       </section>
     </main>

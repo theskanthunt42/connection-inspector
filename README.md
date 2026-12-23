@@ -32,3 +32,12 @@ python3 -m http.server 8765 --directory /Volumes/Random/Builds/connection-inspec
 ```
 
 Then visit `http://127.0.0.1:8765`.
+
+## Sibling Editions
+
+- **Connection Inspector Lite** (ultra-lightweight ES3 / CSS 2.1 edition for legacy handsets like N900, iOS 4+, Android 2.3+, Symbian, KaiOS, retro PCs IE 6–11, and embedded browsers):
+  - Live: https://theskanthunt42.github.io/connection-inspector-lite/
+  - Repo: https://github.com/theskanthunt42/connection-inspector-lite
+- **Connection Inspector TXT** (text-based browsers `links`/`links2`/`lynx`/`w3m`/`elinks`, pure-HTML zero-JS core, split frames, and offline acid tests):
+  - Live: https://theskanthunt42.github.io/connection-inspector-txt/
+  - Repo: https://github.com/theskanthunt42/connection-inspector-txt

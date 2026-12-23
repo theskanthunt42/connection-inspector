@@ -513,7 +513,7 @@
     });
 
     // Active sidebar link on scroll
-    const navLinks = Array.from(document.querySelectorAll('.nav-link'));
+    const navLinks = Array.from(document.querySelectorAll('.nav-link[href^="#"]'));
     const sections = navLinks
       .map((a) => document.querySelector(a.getAttribute('href')))
       .filter(Boolean);

@@ -313,6 +313,32 @@ body {
   border-color: color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
+.nav-link--ext {
+  justify-content: space-between;
+  color: var(--text-muted);
+}
+
+.nav-link--ext:hover {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+  background: var(--accent-soft);
+}
+
+.noscript-banner {
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  background: var(--warn-soft);
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.noscript-banner a {
+  color: var(--accent);
+  font-weight: 600;
+}
+
 .main {
   min-width: 0;
   display: flex;
@@ -1059,6 +1085,67 @@ body {
   max-height: 460px;
   overflow: auto;
   color: var(--text-muted);
+}
+
+/* Sibling Editions */
+.editions-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+}
+
+.edition-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+  border-radius: var(--radius);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  min-width: 0;
+}
+
+.edition-card--current {
+  border-top: 3px solid var(--accent);
+}
+
+.edition-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.edition-head h3 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.edition-card p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.edition-meta {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.edition-links {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.edition-links .btn {
+  text-decoration: none;
 }
 
 .muted-note {
